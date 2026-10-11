@@ -2,7 +2,7 @@ import datetime
 from typing import List, Tuple, Union
 
 from . import constants
-from .exceptions import ConversationNotFound, ListNotFound
+from .exceptions import TWITTER_ERRORS, ConversationNotFound, ListNotFound, TwitterError
 from .filters import Language
 from .types import (
     HOME_TIMELINE_TYPE_FOR_YOU,
@@ -605,7 +605,23 @@ class UserMethods:
         response = await self.http.create_tweet(
             text, files, filter_, reply_to, quote, pool, place, batch_compose, community_id, post_on_timeline
         )
-        response["data"]["create_tweet"]["tweet_results"]["result"]["__typename"] = "Tweet"
+        # Long tweets go through CreateNoteTweet, which answers under `notetweet_create`
+        data = response.get("data") or {}
+        created = data.get("create_tweet") or data.get("notetweet_create") or {}
+        result = (created.get("tweet_results") or {}).get("result")
+
+        if not result:
+            # Twitter answers 200 with an empty `tweet_results` when it refuses the Tweet
+            error = (response.get("errors") or [{}])[0]
+            error_code = error.get("code", 0)
+            raise TwitterError(
+                error_code=error_code,
+                error_name=TWITTER_ERRORS.get(error_code, "TweetNotCreated"),
+                response=response,
+                message=f"[{error_code}] {error.get('message') or 'Twitter did not create the Tweet'}",
+            )
+
+        result["__typename"] = "Tweet"
         return Tweet(self, response, response)
 
     async def schedule_tweet(

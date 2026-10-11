@@ -299,6 +299,11 @@ def create_query_id():
     return get_random_string(22)
 
 
+def get_query_id(url):
+    # GraphQL URLs end in /graphql/<queryId>/<OperationName>
+    return url.split("?")[0].rstrip("/").split("/")[-2]
+
+
 def check_if_file_is_supported(file):
     if isinstance(file, str) and not str(file).startswith("https://") and not os.path.exists(file):
         raise ValueError(f"Path {file} doesn't exists")

@@ -6,6 +6,47 @@ from . import utils
 from .exceptions import DeniedLogin
 from .types import HOME_TIMELINE_TYPE_FOR_YOU
 
+# Feature switches the web client sends with CreateTweet / CreateNoteTweet (same list for both).
+CREATE_TWEET_FEATURES = {
+    "premium_content_api_read_enabled": False,
+    "communities_web_enable_tweet_community_results_fetch": True,
+    "c9s_tweet_anatomy_moderator_badge_enabled": True,
+    "responsive_web_grok_analyze_button_fetch_trends_enabled": False,
+    "responsive_web_grok_analyze_post_followups_enabled": False,
+    "rweb_cashtags_composer_attachment_enabled": True,
+    "responsive_web_jetfuel_frame": True,
+    "rweb_sports_post_context_enabled": True,
+    "responsive_web_grok_share_attachment_enabled": True,
+    "responsive_web_grok_annotations_enabled": True,
+    "responsive_web_edit_tweet_api_enabled": True,
+    "rweb_conversational_replies_downvote_enabled": False,
+    "graphql_is_translatable_rweb_tweet_is_translatable_enabled": True,
+    "view_counts_everywhere_api_enabled": True,
+    "longform_notetweets_consumption_enabled": True,
+    "responsive_web_twitter_article_tweet_consumption_enabled": True,
+    "content_disclosure_indicator_enabled": True,
+    "content_disclosure_ai_generated_indicator_enabled": True,
+    "responsive_web_grok_show_grok_translated_post": True,
+    "responsive_web_grok_analysis_button_from_backend": True,
+    "post_ctas_fetch_enabled": False,
+    "longform_notetweets_rich_text_read_enabled": True,
+    "longform_notetweets_inline_media_enabled": False,
+    "profile_label_improvements_pcf_label_in_post_enabled": True,
+    "responsive_web_profile_redirect_enabled": True,
+    "rweb_tipjar_consumption_enabled": False,
+    "verified_phone_label_enabled": False,
+    "responsive_web_nested_quote_preview_enabled": True,
+    "articles_preview_enabled": True,
+    "rweb_cashtags_enabled": True,
+    "responsive_web_grok_community_note_auto_translation_is_enabled": True,
+    "freedom_of_speech_not_reach_fetch_enabled": True,
+    "standardized_nudges_misinfo": True,
+    "tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled": True,
+    "responsive_web_grok_image_annotation_enabled": True,
+    "responsive_web_grok_imagine_annotation_enabled": True,
+    "responsive_web_graphql_timeline_navigation_enabled": True,
+}
+
 
 @utils.DictRequestData
 class UrlBuilder:
@@ -50,9 +91,9 @@ class UrlBuilder:
         "https://x.com/i/api/graphql/VyDyV9pC2oZEj6g52hgnhA/useDMReactionMutationAddMutation"  # noqa
     )
     URL_AUSER_CONVERSATION = "https://x.com/i/api/1.1/dm/conversation/{}.json"  # noqa
-    URL_AUSER_CREATE_TWEET = "https://x.com/i/api/graphql/znq7jUAqRjmPj7IszLem5Q/CreateTweet"  # noqa
-    URL_AUSER_CREATE_NOTE_TWEET = "https://x.com/i/api/graphql/tpdAMySdKScjio4NcCChLg/CreateNoteTweet"  # noqa
-    URL_AUSER_DELETE_TWEET = "https://x.com/i/api/graphql/VaenaVgh5q5ih7kvyVjgtg/DeleteTweet"  # noqa
+    URL_AUSER_CREATE_TWEET = "https://x.com/i/api/graphql/wR5Z_lEibLvkew3tF9w-Sg/CreateTweet"  # noqa
+    URL_AUSER_CREATE_NOTE_TWEET = "https://x.com/i/api/graphql/H7QXYuKegEKuUJvkuW5_dg/CreateNoteTweet"  # noqa
+    URL_AUSER_DELETE_TWEET = "https://x.com/i/api/graphql/nxpZCY2K-I6QoFHAHeojFQ/DeleteTweet"  # noqa
     URL_AUSER_CREATE_POOL = "https://caps.x.com/v2/cards/create.json"  # noqa
     URL_AUSER_VOTE_POOL = "https://caps.x.com/v2/capi/passthrough/1"  # noqa
     URL_AUSER_CREATE_TWEET_SCHEDULE = "https://x.com/i/api/graphql/LCVzRQGxOaGnOnYH01NQXg/CreateScheduledTweet"  # noqa
@@ -1284,9 +1325,8 @@ class UrlBuilder:
         json_data = {
             "variables": {
                 "tweet_id": tweet_id,
-                "dark_request": False,
             },
-            "queryId": utils.create_query_id(),
+            "queryId": utils.get_query_id(self.URL_AUSER_DELETE_TWEET),
         }
 
         return "POST", self.URL_AUSER_DELETE_TWEET, None, json_data
@@ -1308,42 +1348,12 @@ class UrlBuilder:
         variables = {
             "tweet_text": text,
             "disallowed_reply_options": None,
-            "dark_request": False,
             "media": {
                 "media_entities": media_entities,
                 "possibly_sensitive": False,
             },
             "semantic_annotation_ids": [],
         }
-
-        features = {
-            "articles_preview_enabled": True,
-            "rweb_tipjar_consumption_enabled": True,
-            "rweb_video_timestamps_enabled": True,
-            "creator_subscriptions_quote_tweet_preview_enabled": True,
-            "c9s_tweet_anatomy_moderator_badge_enabled": True,
-            "communities_web_enable_tweet_community_results_fetch": True,
-            "tweetypie_unmention_optimization_enabled": True,
-            "responsive_web_edit_tweet_api_enabled": True,
-            "graphql_is_translatable_rweb_tweet_is_translatable_enabled": True,
-            "view_counts_everywhere_api_enabled": True,
-            "longform_notetweets_consumption_enabled": True,
-            "responsive_web_twitter_article_tweet_consumption_enabled": True,
-            "tweet_awards_web_tipping_enabled": True,
-            "longform_notetweets_rich_text_read_enabled": True,
-            "longform_notetweets_inline_media_enabled": True,
-            "responsive_web_graphql_exclude_directive_enabled": True,
-            "verified_phone_label_enabled": True,
-            "freedom_of_speech_not_reach_fetch_enabled": True,
-            "standardized_nudges_misinfo": True,
-            "tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled": True,
-            "responsive_web_media_download_video_enabled": True,
-            "responsive_web_graphql_skip_user_profile_image_extensions_enabled": False,
-            "responsive_web_graphql_timeline_navigation_enabled": True,
-            "responsive_web_enhance_cards_enabled": False,
-        }
-
-        fieldToggles = {"withArticleRichContentState": True, "withAuxiliaryUserLabels": True}
 
         if reply_to:
             variables["reply"] = {"exclude_reply_user_ids": [], "in_reply_to_tweet_id": reply_to}
@@ -1370,7 +1380,9 @@ class UrlBuilder:
             variables["disallowed_reply_options"] = None
 
         json_data = dict(
-            variables=variables, features=features, queryId=utils.create_query_id(), fieldToggles=fieldToggles
+            variables=variables,
+            features=CREATE_TWEET_FEATURES,
+            queryId=utils.get_query_id(self.URL_AUSER_CREATE_TWEET),
         )
 
         return "POST", self.URL_AUSER_CREATE_TWEET, None, json_data
@@ -1391,47 +1403,12 @@ class UrlBuilder:
         media_entities = utils.create_media_entities(files)
         variables = {
             "tweet_text": text,
-            "dark_request": False,
             "media": {
                 "media_entities": media_entities,
                 "possibly_sensitive": False,
             },
             "semantic_annotation_ids": [],
         }
-
-        features = {
-            "premium_content_api_read_enabled": True,
-            "communities_web_enable_tweet_community_results_fetch": True,
-            "c9s_tweet_anatomy_moderator_badge_enabled": True,
-            "responsive_web_grok_analyze_button_fetch_trends_enabled": True,
-            "responsive_web_grok_analyze_post_followups_enabled": True,
-            "responsive_web_jetfuel_frame": True,
-            "responsive_web_grok_share_attachment_enabled": True,
-            "responsive_web_edit_tweet_api_enabled": True,
-            "graphql_is_translatable_rweb_tweet_is_translatable_enabled": True,
-            "view_counts_everywhere_api_enabled": True,
-            "longform_notetweets_consumption_enabled": True,
-            "responsive_web_twitter_article_tweet_consumption_enabled": True,
-            "tweet_awards_web_tipping_enabled": True,
-            "responsive_web_grok_show_grok_translated_post": True,
-            "responsive_web_grok_analysis_button_from_backend": True,
-            "creator_subscriptions_quote_tweet_preview_enabled": True,
-            "longform_notetweets_rich_text_read_enabled": True,
-            "longform_notetweets_inline_media_enabled": True,
-            "profile_label_improvements_pcf_label_in_post_enabled": True,
-            "rweb_tipjar_consumption_enabled": True,
-            "verified_phone_label_enabled": True,
-            "articles_preview_enabled": True,
-            "responsive_web_graphql_skip_user_profile_image_extensions_enabled": True,
-            "freedom_of_speech_not_reach_fetch_enabled": True,
-            "standardized_nudges_misinfo": True,
-            "tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled": True,
-            "responsive_web_grok_image_annotation_enabled": True,
-            "responsive_web_graphql_timeline_navigation_enabled": True,
-            "responsive_web_enhance_cards_enabled": True,
-        }
-
-        fieldToggles = {"withArticleRichContentState": True, "withAuxiliaryUserLabels": True}
 
         if reply_to:
             variables["reply"] = {"exclude_reply_user_ids": [], "in_reply_to_tweet_id": reply_to}
@@ -1457,7 +1434,9 @@ class UrlBuilder:
             variables["broadcast"] = post_on_timeline
 
         json_data = dict(
-            variables=variables, features=features, queryId=utils.create_query_id(), fieldToggles=fieldToggles
+            variables=variables,
+            features=CREATE_TWEET_FEATURES,
+            queryId=utils.get_query_id(self.URL_AUSER_CREATE_NOTE_TWEET),
         )
 
         return "POST", self.URL_AUSER_CREATE_NOTE_TWEET, None, json_data

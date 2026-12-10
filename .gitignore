@@ -114,8 +114,9 @@ dmypy.json
 .pyre/
 
 # Tweety specific
-# Test session files (contain user data)
+# Session files: a full login to the account (auth_token). Never commit one.
 *.session
+*.tw_session
 sessions/
 test_*.session
 demo_*.session

@@ -1,29 +1,52 @@
 # tweety
 Reverse Engineered Twitter Frontend API.
 
-[![Downloads](https://static.pepy.tech/personalized-badge/tweety-ns?period=total&units=international_system&left_color=orange&right_color=blue&left_text=Downloads)](https://pepy.tech/project/tweety-ns) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/mahrtayyab/tweety)
+Fork of [mahrtayyab/tweety](https://github.com/mahrtayyab/tweety), kept working against the current
+x.com. Upstream's last release (2.4.1 on PyPI) can no longer authenticate.
 
-## Installation: 
+What this fork fixes:
+
+- **Logging in with an auth token.** `load_auth_token()` gets its `ct0` cookie from x.com; upstream asks
+  business.x.com, which Cloudflare now blocks for scripts.
+- **Request signing (`x-client-transaction-id`).** Follows X's current web app builds; upstream's lookup
+  fails with "Couldn't get animation key indices".
+- **Posting tweets.** `create_tweet` sends the feature flags X now requires.
+- **Profile images.** Handles X dropping `profile_image_url_https`.
+
+## Installation
+Python 3.9 or newer. Install from this repository, not from PyPI (`tweety-ns` on PyPI is the old upstream release):
 ```bash
-pip install tweety-ns
+pip install git+https://github.com/fabston/tweety.git
 ```
+Or pin a commit in `requirements.txt`: `tweety-ns @ git+https://github.com/fabston/tweety.git@<commit>`
 
-## Keep synced with latest fixes
+## Log in with an auth token
+Copy the `auth_token` cookie from a browser where you are logged in to x.com, then create the session once:
+```python
+    from tweety import TwitterAsync
+    import asyncio, getpass
 
-##### **Pip might not be always updated , so to keep everything synced.**
+    async def main():
+        app = TwitterAsync("session")  # writes session.tw_session
+        me = await app.load_auth_token(getpass.getpass("auth_token: "))
+        print("logged in as", me.username)
 
-```bash
-pip install https://github.com/mahrtayyab/tweety/archive/main.zip --upgrade 
+    asyncio.run(main())
 ```
+Later runs only need `TwitterAsync("session")` and `await app.connect()`. Create the session on the machine
+that will use it: a session file copied to another host is not accepted by X.
 
-## A Quick Example:
+The token is a full login to the account: keep it out of code, shell history and git.
+
+## A quick example
 ```python
     from tweety import TwitterAsync
     import asyncio
     
     async def main():
     
-        app = TwitterAsync("session")  
+        app = TwitterAsync("session")  # the session created above
+        await app.connect()
         all_tweets = await app.get_tweets("elonmusk")
         for tweet in all_tweets:
             print(tweet)
@@ -34,6 +57,11 @@ pip install https://github.com/mahrtayyab/tweety/archive/main.zip --upgrade
 > [!IMPORTANT] 
 > Even Twitter Web Client has a lot of rate limits now, Abusing tweety can lead to `read_only` Twitter account.
 
-Do check [FAQs](https://github.com/mahrtayyab/tweety/wiki/FAQs)
+Upstream's [documentation](https://mahrtayyab.github.io/tweety_docs/) and [FAQs](https://github.com/mahrtayyab/tweety/wiki/FAQs) still describe the API; only the fixes above differ.
 
-Full Documentation and Changelogs are [here](https://mahrtayyab.github.io/tweety_docs/)
+## Tests
+```bash
+pip install -e ".[dev]"
+python run_tests.py --list
+```
+Tests that need a login read a session file you create yourself (see above); never commit one.

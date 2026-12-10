@@ -115,18 +115,29 @@ class AuthMethods:
         return await self.connect()
 
     async def load_auth_token(self, auth_token: str) -> Optional["User"]:  # noqa: F821
-        URL = "https://business.x.com/en"
+        """
+        Log in with only the ``auth_token`` cookie of a logged-in browser: the ``ct0`` CSRF cookie
+        is minted here, and the session file is written as with :meth:`load_cookies`.
+
+        Mint the session on the machine that will use it: X ties ``ct0`` to the client that asked
+        for it, and a session copied to another host gets the logged-out page.
+
+        :param auth_token: (`str`) The ``auth_token`` cookie value
+        :return: .types.twDataTypes.User (the user which is authenticated)
+        """
         temp_cookie = {"auth_token": auth_token}
-        temp_headers = {"authorization": constants.DEFAULT_BEARER_TOKEN}
-        res = await self.request.session.get(URL, cookies=temp_cookie)
-        ct0 = res.cookies.get("ct0")
-
-        if not ct0:
-            res = await self.request.session.get(URL, cookies=temp_cookie, headers=temp_headers)
-            ct0 = res.cookies.get("ct0")
-
-        if not ct0:
-            raise DeniedLogin(response=res, message="Auth Token isn't Valid")
+        # x.com answers a valid auth_token with a ct0 cookie. The old source, business.x.com, now sits
+        # behind a Cloudflare challenge that every HTTP client fails.
+        res = await self.request.session.get(
+            "https://x.com/?mx=2",
+            cookies=temp_cookie,
+            headers={"User-Agent": constants.REQUEST_USER_AGENT},
+        )
+        if not res.cookies.get("ct0"):
+            raise DeniedLogin(
+                response=res,
+                message="Auth Token isn't Valid: x.com issued no ct0 for it (expired, logged out or mistyped)",
+            )
 
         temp_cookie.update(dict(res.cookies))
         return await self.load_cookies(temp_cookie)

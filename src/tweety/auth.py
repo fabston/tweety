@@ -26,10 +26,10 @@ class AuthMethods:
 
     async def start(
         self,
-        username: Optional[str] = None,
-        password: Optional[str] = None,
+        username: str | None = None,
+        password: str | None = None,
         *,
-        extra: Optional[str] = None,
+        extra: str | None = None,
     ) -> Optional["User"]:  # noqa: F821
         """
         Interactive Version of `sign_in` which will ask user for inputs
@@ -66,7 +66,7 @@ class AuthMethods:
         username: str,
         password: str,
         *,
-        extra: Optional[str] = None,
+        extra: str | None = None,
     ) -> Optional["User"]:  # noqa: F821
         """
         - This method can be used to sign in to Twitter using username and password
@@ -134,9 +134,9 @@ class AuthMethods:
             headers={"User-Agent": constants.REQUEST_USER_AGENT},
         )
         if not res.cookies.get("ct0"):
+            # No `response=`: TwitterError would replace this message with the page's whole HTML.
             raise DeniedLogin(
-                response=res,
-                message="Auth Token isn't Valid: x.com issued no ct0 for it (expired, logged out or mistyped)",
+                message=f"Auth Token isn't Valid: x.com issued no ct0 for it (HTTP {res.status_code}; expired, logged out or mistyped)",
             )
 
         temp_cookie.update(dict(res.cookies))

@@ -216,15 +216,17 @@ You can create custom test scenarios by modifying the existing test scripts or c
 import asyncio
 from tweety import TwitterAsync
 
+
 async def custom_test():
     app = TwitterAsync("test_session")
-    
+
     # Test specific functionality
     try:
         user = await app.get_user_info("your_test_username")
         print(f"User found: @{user.username}")
     except Exception as e:
         print(f"Test failed: {e}")
+
 
 # Run the test
 asyncio.run(custom_test())
@@ -249,6 +251,7 @@ print(f"Retrieved {len(tweets)} tweets in {end_time - start_time:.2f} seconds")
 ### Check Library Version
 ```python
 import tweety
+
 print(f"Tweety version: {tweety.__version__}")
 ```
 
@@ -261,6 +264,7 @@ pip list | grep -E "(httpx|beautifulsoup4|openpyxl)"
 Enable debug logging to see detailed request/response information:
 ```python
 import logging
+
 logging.basicConfig(level=logging.DEBUG)
 ```
 

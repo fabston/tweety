@@ -14,7 +14,7 @@ What this fork fixes:
 - **Profile images.** Handles X dropping `profile_image_url_https`.
 
 ## Installation
-Python 3.9 or newer. Install from this repository, not from PyPI (`tweety-ns` on PyPI is the old upstream release):
+Python 3.10 or newer. Install from this repository, not from PyPI (`tweety-ns` on PyPI is the old upstream release):
 ```bash
 pip install git+https://github.com/fabston/tweety.git
 ```

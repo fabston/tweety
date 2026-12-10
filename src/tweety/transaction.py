@@ -52,6 +52,15 @@ PRELOAD_SCRIPT_HREF_REGEX = re.compile(
     flags=(re.IGNORECASE | re.MULTILINE),
 )
 
+# X's x-web build (since ~2026-12-09) has no ondemand.s file. The home HTML lists its JS assets
+# by name in inline scripts instead, and the key indices sit in one of them:
+#   ["D2S4gxP0"].forEach(function(name){var href="https://abs.twimg.com/x-web/x-web/assets/"+name+".js";…
+XWEB_ASSET_LIST_REGEX = re.compile(
+    r"""\[(?P<names>(?:\s*['"][\w-]+['"]\s*,?)+)\]\.forEach\(function\(\w+\)\{var\s+href\s*=\s*['"](?P<base>https://abs\.twimg\.com/[^'"]+/)['"]\s*\+\s*\w+\s*\+\s*['"](?P<ext>\.js)['"]""",
+    flags=(re.MULTILINE),
+)
+XWEB_ASSET_NAME_REGEX = re.compile(r"""['"]([\w-]+)['"]""")
+
 # Any JS asset URL embedded in home HTML (inline manifests, etc.)
 EMBEDDED_JS_URL_REGEX = re.compile(
     r"""https://abs\.twimg\.com[^\s"'<>]+\.js""",
@@ -63,6 +72,9 @@ ONDEMAND_IN_JS_REGEX = re.compile(
     r"""(?P<path>/responsive-web/client-web[^"']*/ondemand\.s\.[^"']+?\.js)""",
     flags=(re.MULTILINE),
 )
+
+# The numbered loading-animation frames the key derivation reads (see `get_frames`)
+FRAME_ID_REGEX = re.compile(r"loading-x-anim-\d+")
 
 # Primary and fallback index extractors
 INDICES_REGEX = re.compile(
@@ -213,7 +225,11 @@ class TransactionGenerator:
             candidate_urls.append(f"https://abs.twimg.com/responsive-web/client-web/ondemand.s.{hash_value}.js")
             candidate_urls.append(f"https://abs.twimg.com/responsive-web/client-web/ondemand.s.{hash_value}a.js")
 
-        # Collect script/preload assets from home HTML for fallback parsing
+        # Collect script/preload assets from home HTML for fallback parsing. The x-web asset lists
+        # first: on the current layout the indices are in one of them, and the list below is capped.
+        for m in XWEB_ASSET_LIST_REGEX.finditer(html):
+            for name in XWEB_ASSET_NAME_REGEX.findall(m.group("names")):
+                asset_urls.append(f"{m.group('base')}{name}{m.group('ext')}")
         for m in SCRIPT_SRC_REGEX.finditer(html):
             src = self._normalize_script_src(m.group("src"))
             asset_urls.append(src)
@@ -288,7 +304,14 @@ class TransactionGenerator:
 
     def get_frames(self, response=None):
         response = self.validate_response(response) or self.home_page_html
-        return response.select("[id^='loading-x-anim']")
+        # Only the numbered frames (loading-x-anim-0 … -3). Since the x-web build (~2026-12-09) the
+        # page also has `loading-x-anim-css` (a <style>) and `loading-x-anim-svgs` (their wrapper),
+        # which the bare prefix matched too: `frames[n % 4]` then picked one of those half the time.
+        return [
+            frame
+            for frame in response.select("[id^='loading-x-anim-']")
+            if FRAME_ID_REGEX.fullmatch(frame.get("id") or "")
+        ]
 
     def get_2d_array(self, key_bytes: List[Union[float, int]], response, frames: bs4.ResultSet = None):
         if not frames:

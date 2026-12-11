@@ -10,6 +10,7 @@ import re
 import time
 from functools import reduce
 from typing import List, Union
+from urllib.parse import urljoin
 
 import bs4
 import httpx
@@ -72,6 +73,18 @@ ONDEMAND_IN_JS_REGEX = re.compile(
     r"""(?P<path>/responsive-web/client-web[^"']*/ondemand\.s\.[^"']+?\.js)""",
     flags=(re.MULTILINE),
 )
+
+# X's x-web build since ~2026-12-11: the home HTML names ONE entry script, which statically imports a dozen
+# bundles; one of those loads the transaction-id module with a dynamic import, in backticks:
+#   import(`./Bfb5lWTK.js`).then(e=>e.default())      ← the key indices are in that module
+JS_STATIC_IMPORT_REGEX = re.compile(r"""(?:\bfrom|\bimport)\s*["'`](?P<path>\.{1,2}/[^"'`]+\.js)["'`]""")
+JS_DEFAULT_DYNAMIC_IMPORT_REGEX = re.compile(
+    r"""import\(\s*["'`](?P<path>\.{1,2}/[^"'`]+\.js)["'`]\s*\)\.then\(\s*\w+\s*=>\s*\w+\.default\(\)\s*\)"""
+)
+TRANSACTION_HEADER = "x-client-transaction-id"
+MAX_IMPORTED_BUNDLES = 40
+# Key indices per site build (the page's own script URLs), for the life of the process — see get_indices.
+_INDICES_BY_BUILD = {}
 
 # The numbered loading-animation frames the key derivation reads (see `get_frames`)
 FRAME_ID_REGEX = re.compile(r"loading-x-anim-\d+")
@@ -262,7 +275,27 @@ class TransactionGenerator:
             except Exception:
                 continue
 
-        # B) Fallback: parse indices directly from loaded asset bundles
+        # B) x-web module graph (the current layout): follow the entry scripts' static imports; a bundle that sets the
+        # transaction-id header loads the module holding the indices with `import(…).then(e=>e.default())`.
+        # The scripts the page itself names (its entry script) go FIRST: a logged-in page also carries the older
+        # asset-name lists, dozens of URLs, and they used up the whole fetch budget before the entry was read.
+        embedded = [m.group(0) for m in EMBEDDED_JS_URL_REGEX.finditer(html)]
+        # The entry script's name carries the site build's hash, so the indices found for it hold for every
+        # session until X ships a new build: later sessions skip ~3 MB of script downloads.
+        build = tuple(embedded)
+        if build and build in _INDICES_BY_BUILD:
+            vals = _INDICES_BY_BUILD[build]
+            return vals[0], vals[1:]
+        ordered = list(dict.fromkeys(embedded + asset_urls))
+        vals = self._indices_from_module_graph(ordered, parse_indices)
+        if vals:
+            if build:
+                if len(_INDICES_BY_BUILD) >= 8:
+                    _INDICES_BY_BUILD.clear()
+                _INDICES_BY_BUILD[build] = vals
+            return vals[0], vals[1:]
+
+        # C) Older layouts: parse indices directly from the first asset bundles the page lists
         for url in asset_urls[:20]:
             try:
                 r = httpx.get(url, timeout=12)
@@ -286,6 +319,55 @@ class TransactionGenerator:
                 continue
 
         raise Exception("Couldn't get animation key indices")
+
+    @staticmethod
+    def _indices_from_module_graph(entry_urls: List[str], parse_indices):
+        """The key indices from the module the page's scripts import dynamically, or None. Walks the static
+        imports from `entry_urls` (each script's imports before the next start URL), at most
+        MAX_IMPORTED_BUNDLES files; each bundle that mentions the transaction-id header has its
+        default-export dynamic imports fetched and parsed."""
+        # `queued` only stops a URL entering the queue twice. `read` holds what was really fetched: the module
+        # is often ALSO named in the page's start list (a logged-in page lists it), and treating that as
+        # "already handled" skipped it at the one moment its import was found.
+        queue, queued, read = list(entry_urls), set(entry_urls), set()
+        fetched = 0
+        while queue and fetched < MAX_IMPORTED_BUNDLES:
+            url = queue.pop(0)
+            if url in read:
+                continue
+            read.add(url)
+            try:
+                r = httpx.get(url, timeout=15)
+            except Exception:
+                continue
+            fetched += 1
+            if r.status_code != 200 or not r.text:
+                continue
+            js = r.text
+            if TRANSACTION_HEADER in js:
+                for m in JS_DEFAULT_DYNAMIC_IMPORT_REGEX.finditer(js):
+                    module_url = urljoin(url, m.group("path"))
+                    if module_url in read:
+                        continue
+                    read.add(module_url)
+                    try:
+                        r2 = httpx.get(module_url, timeout=15)
+                    except Exception:
+                        continue
+                    if r2.status_code == 200 and r2.text:
+                        vals = parse_indices(r2.text)
+                        if vals:
+                            return vals
+            # A script's own imports are read BEFORE the rest of the start list: the entry script's bundles hold
+            # the module, and the start list can be long (see the caller).
+            imports = []
+            for m in JS_STATIC_IMPORT_REGEX.finditer(js):
+                nxt = urljoin(url, m.group("path"))
+                if nxt not in queued:
+                    queued.add(nxt)
+                    imports.append(nxt)
+            queue[0:0] = imports
+        return None
 
     def validate_response(self, response: Union[bs4.BeautifulSoup, httpx.Response]):
         if not isinstance(response, (bs4.BeautifulSoup, httpx.Response)):
